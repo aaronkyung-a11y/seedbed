@@ -14,6 +14,19 @@ const API_PATHS = [/^\/contents\/generations\/tasks(\/[A-Za-z0-9_\-]+)?$/, /^\/i
 
 export default {
   async fetch(req, env) {
+    try {
+      return await handle(req, env);
+    } catch (e) {
+      // 처리 중 예외가 나도 브라우저가 읽을 수 있게 CORS 헤더를 붙여 돌려줘요
+      return new Response(JSON.stringify({ error: { code: 'RelayError', message: '중계 서버 처리 중 오류: ' + String((e && e.message) || e).slice(0, 200) } }), {
+        status: 502,
+        headers: { 'Access-Control-Allow-Origin': req.headers.get('Origin') || '*', 'Content-Type': 'application/json; charset=utf-8', 'Vary': 'Origin' }
+      });
+    }
+  }
+};
+
+async function handle(req, env) {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin');
     const allow = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
@@ -80,8 +93,7 @@ export default {
     }
 
     return fail(404, 'NotFound', '없는 경로예요');
-  }
-};
+}
 
 function same(a, b) {
   if (a.length !== b.length) return false;

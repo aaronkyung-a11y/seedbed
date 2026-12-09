@@ -417,9 +417,10 @@ function errMsg(st,d){
  if(code==='AccessDenied')return '접속 코드가 맞지 않아요. 설정에서 확인해주세요.';
  if(code==='NotConfigured')return '중계 서버에 BytePlus 키(ARK_API_KEY)와 접속 코드(ACCESS_CODE)가 아직 없어요.';
  if(code==='OriginDenied')return '중계 서버의 ALLOWED_ORIGINS에 이 사이트 주소가 없어요.';
- if(code==='NoBucket')return m;
+ if(code==='NoBucket'||code==='RelayError')return m;
+ const stage=/^InputText/i.test(code)?'입력 문장':/^Input(Image|Video|Audio)/i.test(code)?'참고 파일':/^Output/i.test(code)?'결과물':'';
  if(/privacy|real.?person|human.?face|portrait/.test(all))return '실제 인물 얼굴이 있는 참고물은 BytePlus가 받지 않아요. ('+code+')';
- if(/sensitive|moderat|risk|unsafe|violat|inappropriate/.test(all))return '안전 검사에 걸려 만들어지지 않았어요. ('+(code||m)+')';
+ if(/sensitive|moderat|risk|unsafe|violat|inappropriate/.test(all))return (stage?stage+'이 ':'')+'BytePlus 안전 검사에 걸려 만들어지지 않았어요. ('+(code||m)+')';
  if(/overdue|balance|quota|insufficient|arrear|payment|billing|exhaust|resourcepack/.test(all))return 'BytePlus 잔액이나 리소스 플랜을 확인해주세요. ('+(code||m)+')';
  if(/notopen|not.?activated|not.?open|activate/.test(all))return '이 모델이 BytePlus에서 아직 활성화되지 않았어요. ModelArk에서 켜주세요. ('+code+')';
  if(st===401||/authentication|api.?key|unauthori/.test(all))return '중계 서버에 넣은 BytePlus 키를 확인해주세요. ('+(code||st)+')';
@@ -429,7 +430,7 @@ function errMsg(st,d){
 async function relay(path,opt={}){
  if(!ready()){const e=new Error('설정에서 중계 서버 주소와 접속 코드를 넣어주세요');e.status=0;e.cfg=true;throw e}
  const h={'X-Access-Code':S.code};if(opt.body&&typeof opt.body==='string')h['Content-Type']='application/json';if(opt.type)h['Content-Type']=opt.type;
- let r;try{r=await fetch(base()+path,{method:opt.method||'GET',body:opt.body,headers:h})}catch{const e=new Error('중계 서버에 연결할 수 없어요. 주소와 네트워크를 확인해주세요');e.net=true;throw e}
+ const t0=Date.now();let r;try{r=await fetch(base()+path,{method:opt.method||'GET',body:opt.body,headers:h})}catch{const long=Date.now()-t0>15000;const e=new Error(long?'결과를 기다리던 중 연결이 끊겼어요. 생성이 끝날 때까지 화면을 켜두고 이 화면에 머물러주세요. 요청이 이미 처리됐다면 요금은 청구됐을 수 있어요':'중계 서버에 닿지 못했어요. 인터넷 연결을 확인해주세요');e.net=true;e.long=long;throw e}
  if(opt.raw){if(!r.ok){const e=new Error('받기 실패 ('+r.status+')');e.status=r.status;throw e}return r}
  const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d={raw:t}}
  if(!r.ok){const e=new Error(errMsg(r.status,d));e.status=r.status;throw e}
